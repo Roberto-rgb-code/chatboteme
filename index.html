@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Diagnóstico de Emergencia Empresarial</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Animate.css -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+
+  <style>
+    /* Loader Uiverse */
+    .boxes {
+      --size: 32px;
+      --duration: 800ms;
+      height: var(--size);
+      width: calc(var(--size) * 4);
+      position: relative;
+      transform-style: preserve-3d;
+      transform-origin: 50% 50%;
+      transform: rotateX(60deg) rotateZ(45deg) rotateY(0deg) translateZ(0px);
+    }
+    .boxes .box {
+      width: var(--size);
+      height: var(--size);
+      top: 0;
+      left: 0;
+      position: absolute;
+      transform-style: preserve-3d;
+    }
+    .boxes .box:nth-child(1) {
+      transform: translate(100%, 0);
+      animation: box1 var(--duration) linear infinite;
+    }
+    .boxes .box:nth-child(2) {
+      transform: translate(0, 100%);
+      animation: box2 var(--duration) linear infinite;
+    }
+    .boxes .box:nth-child(3) {
+      transform: translate(100%, 100%);
+      animation: box3 var(--duration) linear infinite;
+    }
+    .boxes .box:nth-child(4) {
+      transform: translate(200%, 0);
+      animation: box4 var(--duration) linear infinite;
+    }
+    .boxes .box > div {
+      --background: #ef4444;
+      --top: auto;
+      --right: auto;
+      --bottom: auto;
+      --left: auto;
+      --translateZ: calc(var(--size) / 2);
+      --rotateY: 0deg;
+      --rotateX: 0deg;
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: var(--background);
+      top: var(--top);
+      right: var(--right);
+      bottom: var(--bottom);
+      left: var(--left);
+      transform: rotateY(var(--rotateY)) rotateX(var(--rotateX)) translateZ(var(--translateZ));
+    }
+    .boxes .box > div:nth-child(1) { --top: 0; --left: 0; --translateZ: calc(var(--size)/2); }
+    .boxes .box > div:nth-child(2) { --background: #dc2626; --right: 0; --rotateY: 90deg; --translateZ: calc(var(--size)/2); }
+    .boxes .box > div:nth-child(3) { --background: #b91c1c; --bottom: 0; --rotateX: 90deg; --translateZ: calc(var(--size)/2); }
+    .boxes .box > div:nth-child(4) { --background: #991b1b; --left: 0; --rotateY: -90deg; --translateZ: calc(var(--size)/2); }
+    .boxes .box > div:nth-child(5) { --background: #7f1d1d; --top: 0; --left: 0; --translateZ: calc(var(--size)/-2); }
+    .boxes .box > div:nth-child(6) { --background: #fef2f2; --top: 0; --left: 0; --rotateX: -90deg; --translateZ: calc(var(--size)/2); }
+
+    @keyframes box1 { 0%,50% {transform: translate(100%,0);} 100% {transform: translate(200%,0);} }
+    @keyframes box2 { 0% {transform: translate(0,100%);} 50% {transform: translate(0,0);} 100% {transform: translate(100%,0);} }
+    @keyframes box3 { 0%,50% {transform: translate(100%,100%);} 100% {transform: translate(0,100%);} }
+    @keyframes box4 { 0% {transform: translate(200%,0);} 50% {transform: translate(200%,100%);} 100% {transform: translate(100%,100%);} }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <div class="min-h-screen flex flex-col items-center py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-5xl w-full bg-white p-8 rounded-xl shadow-lg animate__animated animate__fadeInDown border border-red-200">
+      <h1 class="text-4xl font-extrabold text-center text-red-800 mb-4">
+        Diagnóstico de Emergencia Empresarial
+      </h1>
+
+      <!-- Chat window -->
+      <div id="chatWindow" class="h-[60vh] overflow-y-auto p-4 mb-4 border border-gray-200 rounded-lg bg-gray-50"></div>
+
+      <!-- Input row (se renderiza dinámicamente) -->
+      <div id="inputRow" class="animate__animated animate__fadeInUp"></div>
+
+      <!-- Resultado (cuando llega el análisis) -->
+      <div id="resultado" class="mt-8 text-center hidden animate__animated animate__fadeIn">
+        <p class="text-xl text-gray-700">
+          ¡Diagnóstico completo! Un consultor se pondrá en contacto contigo.
+        </p>
+        <a href="/dashboard" class="inline-block mt-4 px-6 py-2 bg-red-600 text-white rounded-full hover:bg-red-700 transition-colors">
+          Volver al Dashboard
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Utilidades ======
+    function getParam(name) {
+      const url = new URL(window.location.href);
+      return url.searchParams.get(name);
+    }
+    function getUserId() {
+      const fromQuery = getParam('userId');
+      if (fromQuery) {
+        try { localStorage.setItem('userId', fromQuery); } catch(e){}
+        return fromQuery;
+      }
+      try {
+        const fromStorage = localStorage.getItem('userId');
+        if (fromStorage) return fromStorage;
+      } catch(e){}
+      return "";
+    }
+
+    // ====== Tipos de datos (conceptualmente, para referencia) ======
+    // DiagnosticoEmergenciaData
+    const datos = {
+      userId: getUserId() || "",
+      nombreSolicitante: "",
+      puestoSolicitante: "",
+      nombreEmpresa: "",
+      rfcEmpresa: "",
+      giroIndustria: "",
+      numeroEmpleados: "",
+      antiguedadEmpresa: "",
+      ubicacion: "",
+      telefonoContacto: "",
+      correoElectronico: "",
+      sitioWebRedes: "",
+      areaMayorProblema: "",
+      problematicaEspecifica: "",
+      principalPrioridad: "",
+      problemaMasUrgente: "",
+      impactoDelProblema: "",
+      continuidadNegocio: "",
+      flujoEfectivo: "",
+      ventasDisminuido: "",
+      personalAfectado: "",
+      operacionesCalidadTiempo: "",
+      suministroMateriales: "",
+      capacidadAdaptarse: "",
+      apoyoExterno: "",
+      createdAt: new Date().toISOString()
+    };
+
+    // ====== Estado del "componente" ======
+    let step = 0; // índice conceptual (no directo al array)
+    let currentAnswer = "";
+    let isLoading = false;
+    let analisis = null;
+
+    // ====== Definición de preguntas (igual lógica/órden) ======
+    const chatQuestions = [
+      { key: "intro1", message: "El diagnóstico de emergencia te ayudará a identificar con rapidez las situaciones más críticas que enfrenta tu empresa, para que puedas tomar decisiones inmediatas y definir prioridades claras. Toda la información será tratada con confidencialidad y servirá únicamente para apoyarte en este momento crítico.", component: null },
+      { key: "intro2", message: "¿Listo? A continuación, por favor complete la siguiente información general para contextualizar su diagnóstico:", component: null },
+
+      // Datos Generales
+      { key: "nombreSolicitante", message: "1/11. ¿Cuál es su nombre, por favor? ✍️", component: {type:"input", inputType:"text", placeholder:"Su nombre"}, dataKey: "nombreSolicitante" },
+      { key: "puestoSolicitante", message: "2/11. ¿Cuál es su puesto en la empresa? 💼", component: {type:"input", inputType:"text", placeholder:"Puesto en la empresa"}, dataKey: "puestoSolicitante" },
+      { key: "nombreEmpresa", message: "3/11. ¿Cómo se llama su empresa? 🏢", component: {type:"input", inputType:"text", placeholder:"Nombre de la empresa"}, dataKey: "nombreEmpresa" },
+      { key: "rfcEmpresa", message: "4/11. Por favor, escriba el RFC de la empresa (si aplica).", component: {type:"input", inputType:"text", placeholder:"RFC de la empresa (opcional)"}, dataKey: "rfcEmpresa" },
+      { key: "giroIndustria", message: "5/11. ¿A qué giro o industria pertenece su empresa? 🏭", component: {type:"input", inputType:"text", placeholder:"Giro o industria"}, dataKey: "giroIndustria" },
+      { key: "numeroEmpleados", message: "6/11. ¿Cuántos empleados tiene actualmente? 👥", component: {type:"input", inputType:"text", placeholder:"Número de empleados"}, dataKey: "numeroEmpleados" },
+      { key: "antiguedadEmpresa", message: "7/11. ¿Cuál es la antigüedad de la empresa en años? ⏳", component: {type:"input", inputType:"text", placeholder:"Antigüedad en años"}, dataKey: "antiguedadEmpresa" },
+      { key: "ubicacion", message: "8/11. ¿En qué ciudad y estado se ubican? 📍", component: {type:"input", inputType:"text", placeholder:"Ej: Guadalajara, Jalisco"}, dataKey: "ubicacion" },
+      { key: "telefonoContacto", message: "9/11. ¿Cuál es su número de teléfono de contacto? 📞", component: {type:"input", inputType:"tel", placeholder:"Número de teléfono"}, dataKey: "telefonoContacto" },
+      { key: "correoElectronico", message: "10/11. ¿Cuál es su correo electrónico? 📧", component: {type:"input", inputType:"email", placeholder:"Correo electrónico"}, dataKey: "correoElectronico" },
+      { key: "sitioWebRedes", message: "11/11. Por último, ¿tiene sitio web o redes sociales? 🌐", component: {type:"input", inputType:"text", placeholder:"URL o nombre de usuario (opcional)"}, dataKey: "sitioWebRedes" },
+
+      // Problemática
+      { key: "areaMayorProblema", message: "¿Cuál considera que es el área de la empresa en la que enfrenta mayores problemas actualmente? (Ej: Ventas, Finanzas, Operaciones...) 🚨", component: {type:"input", inputType:"text", placeholder:"Área principal"}, dataKey: "areaMayorProblema" },
+      { key: "problematicaEspecifica", message: "¿Qué problemática específica siente que está afectando más a su empresa en este momento? 🤯", component: {type:"textarea", rows:3, placeholder:"Describa la problemática"}, dataKey: "problematicaEspecifica" },
+      { key: "principalPrioridad", message: "¿Cuál considera que es la principal prioridad para mejorar la situación de su empresa a corto plazo? 🎯", component: {type:"textarea", rows:2, placeholder:"Describa su prioridad"}, dataKey: "principalPrioridad" },
+
+      // Principal problema actual
+      { key: "problemaMasUrgente", message: "En una frase, ¿cuál es el problema más urgente que enfrenta su empresa HOY? 💥", component: {type:"textarea", rows:2, placeholder:"Problema más urgente"}, dataKey: "problemaMasUrgente" },
+      { key: "impactoDelProblema", message: "¿Este problema afecta principalmente a las finanzas, a la operación, a los clientes o al personal? 📉", component: {type:"textarea", rows:2, placeholder:"Impacto del problema"}, dataKey: "impactoDelProblema" },
+
+      // Evaluación rápida de impacto
+      {
+        key: "continuidadNegocio",
+        message: "En una escala del 1 al 5, ¿qué tan cerca está la empresa de detener operaciones por esta situación? (1 = sin impacto, 3 = riesgo moderado, 5 = riesgo inminente) 🛑",
+        component: {type:"select", options:["","1","2","3","4","5"]},
+        dataKey: "continuidadNegocio"
+      },
+      {
+        key: "flujoEfectivo",
+        message: "¿Cuenta con los recursos suficientes para cubrir gastos básicos (nómina, proveedores) por al menos un mes? 💰",
+        component: {type:"select", options:["","Si","No","Parcialmente"]},
+        dataKey: "flujoEfectivo"
+      },
+      {
+        key: "ventasDisminuido",
+        message: "¿Las ventas han disminuido significativamente en los últimos 3 meses? 📉",
+        component: {type:"select", options:["","Si","No","No lo sé"]},
+        dataKey: "ventasDisminuido"
+      },
+      {
+        key: "personalAfectado",
+        message: "¿Ha tenido conflictos, ausencias o rotación de personal por esta situación? 😟",
+        component: {type:"select", options:["","Si","No","No aplica"]},
+        dataKey: "personalAfectado"
+      },
+      {
+        key: "operacionesCalidadTiempo",
+        message: "¿La empresa puede seguir entregando productos o servicios con la calidad y en los tiempos que el cliente espera? ⚙️",
+        component: {type:"select", options:["","Si","No","Parcialmente"]},
+        dataKey: "operacionesCalidadTiempo"
+      },
+      {
+        key: "suministroMateriales",
+        message: "¿Tiene asegurado el suministro de materiales e insumos críticos para seguir operando en las próximas semanas? 📦",
+        component: {type:"select", options:["","Si","No","Parcialmente"]},
+        dataKey: "suministroMateriales"
+      },
+      {
+        key: "capacidadAdaptarse",
+        message: "En una escala del 1 al 5, ¿qué tan preparado(a) se siente para tomar decisiones rápidas y enfrentar esta situación? 🧠",
+        component: {type:"select", options:["","1","2","3","4","5"]},
+        dataKey: "capacidadAdaptarse"
+      },
+      {
+        key: "apoyoExterno",
+        message: "¿Cuenta con algún apoyo externo (consultores, asesores, asociaciones) para superar esta situación? 🤝",
+        component: {type:"select", options:["","Si","No","Estoy buscando"]},
+        dataKey: "apoyoExterno"
+      },
+    ];
+
+    // ====== Render helpers ======
+    const chatWindow = document.getElementById('chatWindow');
+    const inputRow = document.getElementById('inputRow');
+    const resultadoDiv = document.getElementById('resultado');
+
+    function scrollToBottom() {
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    function chatBubble({ messageNode, isUser=false, isLoader=false }) {
+      const wrap = document.createElement('div');
+      wrap.className = `flex mb-4 animate__animated animate__fadeIn ${isUser ? 'justify-end' : 'justify-start'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = `max-w-xs lg:max-w-md p-4 rounded-xl shadow-md ${isUser ? 'bg-red-600 text-white rounded-br-none' : 'bg-gray-200 text-gray-800 rounded-bl-none'}`;
+
+      if (isLoader) {
+        bubble.innerHTML = `
+          <div class="boxes">
+            <div class="box">
+              <div></div><div></div><div></div><div></div><div></div><div></div>
+            </div>
+            <div class="box">
+              <div></div><div></div><div></div><div></div><div></div><div></div>
+            </div>
+            <div class="box">
+              <div></div><div></div><div></div><div></div><div></div><div></div>
+            </div>
+            <div class="box">
+              <div></div><div></div><div></div><div></div><div></div><div></div>
+            </div>
+          </div>`;
+      } else {
+        if (typeof messageNode === 'string') {
+          bubble.textContent = messageNode;
+        } else {
+          bubble.appendChild(messageNode);
+        }
+      }
+
+      wrap.appendChild(bubble);
+      chatWindow.appendChild(wrap);
+      scrollToBottom();
+    }
+
+    function svgArrowRight() {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svg.setAttribute("viewBox","0 0 24 24");
+      svg.setAttribute("fill","currentColor");
+      svg.classList.add("h-6","w-6");
+      svg.innerHTML = `<path fill-rule="evenodd" d="M4.5 12a.75.75 0 0 1 .75-.75h11.69l-3.72-3.72a.75.75 0 1 1 1.06-1.06l5 5c.3.3.3.77 0 1.06l-5 5a.75.75 0 0 1-1.06-1.06l3.72-3.72H5.25A.75.75 0 0 1 4.5 12Z" clip-rule="evenodd"/>`;
+      return svg;
+    }
+
+    function riesgoColor(r) {
+      switch (r) {
+        case "bajo": return "text-green-600";
+        case "moderado": return "text-yellow-600";
+        case "alto": return "text-orange-600";
+        case "critico": return "text-red-600";
+        default: return "text-gray-600";
+      }
+    }
+
+    function renderCurrentQuestion() {
+      inputRow.innerHTML = "";
+      if (analisis) return;
+
+      const currentQuestion = chatQuestions[step + 2];
+      if (!currentQuestion) return;
+
+      const row = document.createElement('div');
+      row.className = "flex items-center space-x-4 mt-4 animate__animated animate__fadeInUp";
+
+      let inputEl = null;
+      if (currentQuestion.component) {
+        const c = currentQuestion.component;
+        if (c.type === "input") {
+          inputEl = document.createElement('input');
+          inputEl.type = c.inputType || "text";
+          inputEl.placeholder = c.placeholder || "";
+          inputEl.className = "flex-1 px-4 py-2 border rounded-full focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed";
+          inputEl.value = currentAnswer;
+          inputEl.addEventListener('input', (e) => { currentAnswer = e.target.value; toggleButton(); });
+        } else if (c.type === "textarea") {
+          inputEl = document.createElement('textarea');
+          inputEl.rows = c.rows || 2;
+          inputEl.placeholder = c.placeholder || "";
+          inputEl.className = "flex-1 px-4 py-2 border rounded-2xl focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed";
+          inputEl.value = currentAnswer;
+          inputEl.addEventListener('input', (e) => { currentAnswer = e.target.value; toggleButton(); });
+        } else if (c.type === "select") {
+          inputEl = document.createElement('select');
+          inputEl.className = "flex-1 px-4 py-2 border rounded-full focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed";
+          (c.options || []).forEach(opt => {
+            const o = document.createElement('option');
+            o.value = opt;
+            o.textContent = opt === "" ? "Seleccione..." : opt;
+            inputEl.appendChild(o);
+          });
+          inputEl.value = currentAnswer;
+          inputEl.addEventListener('change', (e) => { currentAnswer = e.target.value; toggleButton(); });
+        }
+      }
+
+      if (inputEl) row.appendChild(inputEl);
+
+      // Botón siguiente
+      const btn = document.createElement('button');
+      btn.className = "p-3 rounded-full bg-gray-400 cursor-not-allowed text-white transition-colors duration-200";
+      btn.appendChild(svgArrowRight());
+      btn.disabled = true;
+
+      function toggleButton() {
+        const requiresAnswer = !!currentQuestion.dataKey;
+        const can = !isLoading && (!requiresAnswer || (currentAnswer && currentAnswer.trim() !== ""));
+        btn.disabled = !can;
+        btn.className = "p-3 rounded-full " + (can ? "bg-red-600 hover:bg-red-700" : "bg-gray-400 cursor-not-allowed") + " text-white transition-colors duration-200";
+      }
+      toggleButton();
+
+      btn.addEventListener('click', handleNextStep);
+      row.appendChild(btn);
+
+      inputRow.appendChild(row);
+      if (inputEl) inputEl.focus();
+    }
+
+    // ====== Flujo ======
+    function initConversation() {
+      // Intro (dos mensajes) + primera pregunta
+      chatBubble({ messageNode: chatQuestions[0].message });
+      chatBubble({ messageNode: chatQuestions[1].message });
+      chatBubble({ messageNode: chatQuestions[2].message });
+      renderCurrentQuestion();
+    }
+
+    async function handleNextStep() {
+      const nextIndex = step + 2; // apunta a la pregunta actual
+      const currentQ = chatQuestions[nextIndex];
+
+      // Validación: si requiere respuesta y está vacía, no avanza
+      if (currentQ && currentQ.dataKey && (!currentAnswer || currentAnswer.trim() === "")) {
+        return;
+      }
+
+      // Guardar respuesta en datos
+      if (currentQ && currentQ.dataKey) {
+        datos[currentQ.dataKey] = currentAnswer;
+      }
+
+      // Mostrar respuesta del usuario
+      if (currentAnswer && currentAnswer.trim() !== "") {
+        chatBubble({ messageNode: currentAnswer, isUser: true });
+        currentAnswer = "";
+      }
+
+      // ¿Último paso?
+      if (nextIndex + 1 >= chatQuestions.length) {
+        await handleSubmit(datos);
+        return;
+      }
+
+      // Mostrar siguiente pregunta
+      setTimeout(() => {
+        chatBubble({ messageNode: chatQuestions[nextIndex + 1].message });
+        step = step + 1;
+        renderCurrentQuestion();
+      }, 300);
+    }
+
+    async function handleSubmit(finalDatos) {
+      isLoading = true;
+      renderCurrentQuestion(); // deshabilita
+      chatBubble({ messageNode: "", isLoader: true });
+
+      try {
+        const resp = await fetch("https://mentorapp-api-llm-1.onrender.com/api/diagnostico/emergencia/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(finalDatos)
+        });
+
+        // Remover loader
+        chatWindow.removeChild(chatWindow.lastElementChild);
+
+        if (!resp.ok) {
+          let errMsg = "Error al procesar el diagnóstico.";
+          try {
+            const err = await resp.json();
+            if (err && err.error) errMsg = err.error;
+          } catch(e){}
+          chatBubble({ messageNode: `Ocurrió un error: ${errMsg}` });
+          isLoading = false;
+          return;
+        }
+
+        const result = await resp.json();
+        analisis = result;
+
+        // Construir bloque de resultado en el chat
+        const msg = document.createElement('div');
+        const h1 = document.createElement('h3');
+        h1.className = "font-bold text-lg text-red-700";
+        h1.textContent = "Diagnóstico Rápido:";
+        const p = document.createElement('p');
+        p.className = "mt-2";
+        p.textContent = result.diagnostico_rapido || "";
+
+        const h2 = document.createElement('h3');
+        h2.className = "font-bold text-lg text-red-700 mt-4";
+        h2.textContent = "Acciones Inmediatas:";
+        const ul = document.createElement('ul');
+        ul.className = "list-disc list-inside mt-2";
+        (result.acciones_inmediatas || []).forEach((a) => {
+          const li = document.createElement('li');
+          li.textContent = a;
+          ul.appendChild(li);
+        });
+
+        const h3 = document.createElement('h3');
+        h3.className = "font-bold text-lg mt-4";
+        const span = document.createElement('span');
+        span.className = riesgoColor(result.riesgo_general);
+        span.textContent = (result.riesgo_general || "").toString().toUpperCase();
+        h3.append("Riesgo General: ");
+        h3.appendChild(span);
+
+        const p2 = document.createElement('p');
+        p2.className = "mt-2 text-gray-700";
+        p2.textContent = "Un consultor se pondrá en contacto contigo en breve para explicarte los resultados y acompañarte en los próximos pasos.";
+
+        msg.appendChild(h1);
+        msg.appendChild(p);
+        msg.appendChild(h2);
+        msg.appendChild(ul);
+        msg.appendChild(h3);
+        msg.appendChild(p2);
+
+        chatBubble({ messageNode: msg });
+        // Mostrar bloque de resultado inferior
+        resultadoDiv.classList.remove('hidden');
+
+      } catch (error) {
+        // Remover loader
+        if (chatWindow.lastElementChild) {
+          chatWindow.removeChild(chatWindow.lastElementChild);
+        }
+        console.error(error);
+        chatBubble({ messageNode: `Ocurrió un error: ${(error && error.message) ? error.message : 'Error desconocido'}` });
+      } finally {
+        isLoading = false;
+        renderCurrentQuestion();
+      }
+    }
+
+    // ====== Inicio ======
+    initConversation();
+  </script>
+</body>
+</html>
